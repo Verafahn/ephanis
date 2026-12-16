@@ -1,0 +1,11 @@
+.{
+    .name = .ephanis,
+    .version = "0.0.0",
+    .fingerprint = 0x5a620b55bcfb0eaa,
+    .minimum_zig_version = "0.17.1",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
