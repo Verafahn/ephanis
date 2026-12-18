@@ -23,6 +23,7 @@ pub fn build(b: *std.Build) !void {
             .mode = .simple,
         },
     });
+    test_ephanis.root_module.addImport(@tagName(this.name), ephanis);
     const run_test_ephanis = b.addRunArtifact(test_ephanis);
     run_test_ephanis.addPassthruArgs();
     const test_ephanis_step = b.step(
