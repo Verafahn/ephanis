@@ -1,0 +1,8 @@
+.{
+    .exit_error = "测试退出由于错误 {t}",
+    .unknown_error = "未知错误",
+    .run_test = "正在运行测试 '{s}'.",
+    .running_unit_test = "正在运行单元测试 {d}/{d}\r",
+    .run_completed = "测试运行完成，其中 {d} 个成功， {d} 个失败， {d} 个被跳过",
+    .test_failed = "测试 '{s}' 失败:",
+}

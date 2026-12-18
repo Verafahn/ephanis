@@ -2,7 +2,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
 const log = std.log.scoped(.CLIParser);
-const i18n = @import("i18n.zig").i18n;
+const i18n = @import("module").i18n;
 
 pub const Error = error{ParserError} || Allocator.Error;
 

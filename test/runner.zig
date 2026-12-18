@@ -5,6 +5,8 @@ const cli_parser = ephanis.cli_parser;
 const testing = std.testing;
 const Level = std.log.Level;
 const log = std.log.scoped(.@"Test Runner");
+const module = @import("module");
+const tr_runner = module.i18n.test_runner;
 
 const Args = struct {
     seed: ?u32,
@@ -62,7 +64,7 @@ pub fn main(init: std.process.Init) u8 {
     run(init) catch |err| {
         switch (err) {
             error.OutOfMemory => @panic("OOM"),
-            else => log.err("Test exit. error: {t}", .{err}),
+            else => log.err(tr_runner.exit_error, .{err}),
         }
         return 1;
     };
@@ -84,7 +86,7 @@ pub fn run(init: std.process.Init) !void {
     }) catch |err| switch (err) {
         error.OutOfMemory => @panic("OOM"),
         error.ParserError => {
-            log.err("{s}", .{diag.report orelse "Unknown error."});
+            log.err("{s}", .{diag.report orelse tr_runner.unknown_error});
             return error.ParserError;
         },
     };
@@ -101,9 +103,9 @@ pub fn run(init: std.process.Init) !void {
         testing.environ = init.minimal.environ;
         testing.log_level = result.payload.log orelse .warn;
 
-        log.debug("Run test '{s}'.", .{test_fn.name});
+        log.debug(tr_runner.run_test, .{test_fn.name});
         log.info(
-            "Running unit tests {d}/{d}.\r",
+            tr_runner.running_unit_test,
             .{ i, builtin.test_functions.len },
         );
         runTestFn(test_fn, &counter);
@@ -119,17 +121,17 @@ const Counter = struct {
     pub fn logCounter(self: Counter) void {
         if (self.failed == 0 and self.skipped == 0) {
             log.info(
-                "Test run completed, {d} successful, {d} failed, and {d} skipped.",
+                tr_runner.run_completed,
                 .{ self.successful, self.failed, self.skipped },
             );
         } else if (self.failed == 0) {
             log.warn(
-                "Test run completed, {d} successful, {d} failed, and {d} skipped.",
+                tr_runner.run_completed,
                 .{ self.successful, self.failed, self.skipped },
             );
         } else {
             log.err(
-                "Test run completed, {d} successful, {d} failed, and {d} skipped.",
+                tr_runner.run_completed,
                 .{ self.successful, self.failed, self.skipped },
             );
         }
@@ -139,7 +141,7 @@ const Counter = struct {
 fn runTestFn(test_fn: std.builtin.TestFn, counter: *Counter) void {
     test_fn.func() catch {
         counter.failed += 1;
-        log.err("Test '{s}' failed:", .{test_fn.name});
+        log.err(tr_runner.test_failed, .{test_fn.name});
         if (@errorReturnTrace()) |stack_trace| {
             std.debug.dumpErrorReturnTrace(stack_trace);
         }
