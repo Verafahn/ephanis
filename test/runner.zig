@@ -58,11 +58,15 @@ pub const std_options: std.Options = .{
     .logFn = testLog,
 };
 
-pub fn main(init: std.process.Init) void {
-    run(init) catch |err| switch (err) {
-        error.OutOfMemory => @panic("OOM"),
-        else => log.err("Test exit. error: {t}", .{err}),
+pub fn main(init: std.process.Init) u8 {
+    run(init) catch |err| {
+        switch (err) {
+            error.OutOfMemory => @panic("OOM"),
+            else => log.err("Test exit. error: {t}", .{err}),
+        }
+        return 1;
     };
+    return 0;
 }
 
 pub fn run(init: std.process.Init) !void {
@@ -73,10 +77,19 @@ pub fn run(init: std.process.Init) !void {
     var cli: CLI = try .init(gpa, args[1..]);
     defer cli.deinit(gpa);
 
-    const result = cli.parse(gpa, .{}) catch |err| switch (err) {
+    var diag: cli_parser.Diagnosis = .init(init.gpa);
+    defer diag.deinit();
+    const result = cli.parse(gpa, .{
+        .diag = &diag,
+    }) catch |err| switch (err) {
         error.OutOfMemory => @panic("OOM"),
-        error.ParserError => return log.err("Invalid command-line parameter.", .{}),
+        error.ParserError => {
+            log.err("{s}", .{diag.report orelse "Unknown error."});
+            return error.ParserError;
+        },
     };
+    if (diag.report) |report|
+        log.warn("{s}", .{report});
 
     var counter: Counter = .{};
     for (builtin.test_functions, 0..) |test_fn, i| {

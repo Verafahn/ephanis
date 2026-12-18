@@ -2,16 +2,34 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
 const log = std.log.scoped(.CLIParser);
+const i18n = @import("i18n.zig").i18n;
 
 pub const Error = error{ParserError} || Allocator.Error;
 
 pub const Diagnosis = struct {
     allocator: Allocator,
+    report: ?[]const u8 = null,
 
     pub fn init(allocator: Allocator) Diagnosis {
         return .{
             .allocator = allocator,
         };
+    }
+
+    pub fn deinit(self: *Diagnosis) void {
+        if (self.report) |report|
+            self.allocator.free(report);
+    }
+
+    pub fn printReport(self: Diagnosis) void {
+        if (self.report) |report|
+            log.err("{s}", .{report});
+    }
+
+    pub fn fatel(self: *Diagnosis, comptime fmt: []const u8, args: anytype) Allocator.Error!void {
+        if (self.report) |report|
+            self.allocator.free(report);
+        self.report = try self.allocator.print(fmt, args);
     }
 };
 
@@ -178,57 +196,80 @@ pub fn CLIParser(comptime T: type) type {
                 },
                 .optional => return try self.parseFromOptional(allocator, U, config),
                 .@"union" => return try self.parseFromUnion(allocator, U, config),
-                else => @compileError("Unsupport type '" ++ @typeName(U) ++ "'."),
+                else => @compileError(std.fmt.comptimePrint(i18n.cli.unsupport_type, .{U})),
             }
         }
 
         fn parseFromPointer(self: *Self, comptime Pointer: type, config: Config) Error!Pointer {
-            _ = config;
             const info = @typeInfo(Pointer).pointer;
             if (info.child == u8) {
                 if (!info.attrs.@"const") {
-                    @compileError("String pointers must be constant pointers.");
+                    @compileError(i18n.cli.must_be_const_ptr);
                 }
                 var iter = self.iterator();
                 if (iter.next()) |value| {
                     defer value.used.* = true;
                     return @ptrCast(@alignCast(value.arg));
                 } else {
+                    if (config.diag) |d| {
+                        try d.fatel(i18n.cli.str_failed, .{});
+                    }
                     return Error.ParserError;
                 }
-            } else @compileError(
-                "Only string pointers are supported, " ++
-                    "please use 'usize' for other pointers.",
-            );
+            } else @compileError(i18n.cli.only_str_ptr);
         }
 
         fn parseFromInt(self: *Self, comptime Int: type, config: Config) Error!Int {
             var iter = self.iterator();
             if (iter.next()) |value| {
                 value.used.* = true;
-                return parseInt(Int, value.arg, config.default_base) catch {
+                return parseInt(
+                    Int,
+                    value.arg,
+                    config.default_base,
+                ) catch |err| {
+                    if (config.diag) |diag| {
+                        switch (err) {
+                            error.Overflow => {
+                                try diag.fatel(i18n.cli.overflow, .{ self.args[value.index], Int });
+                            },
+                            error.InvaildBase => {
+                                try diag.fatel(i18n.cli.invaild_base, .{self.args[value.index]});
+                            },
+                            error.InvalidCharacter => {
+                                try diag.fatel(i18n.cli.invaild_char, .{self.args[value.index]});
+                            },
+                        }
+                    }
                     return Error.ParserError;
                 };
             } else {
+                if (config.diag) |diag| {
+                    try diag.fatel(i18n.cli.int_failed, .{});
+                }
                 return Error.ParserError;
             }
         }
 
         fn parseFromFloat(self: *Self, comptime Float: type, config: Config) Error!Float {
-            _ = config;
             var iter = self.iterator();
             if (iter.next()) |value| {
                 value.used.* = true;
                 return std.fmt.parseFloat(Float, value.arg) catch {
+                    if (config.diag) |diag| {
+                        try diag.fatel(i18n.cli.invaild_base, .{self.args[value.index]});
+                    }
                     return Error.ParserError;
                 };
             } else {
+                if (config.diag) |diag| {
+                    try diag.fatel(i18n.cli.float_failed, .{});
+                }
                 return Error.ParserError;
             }
         }
 
         fn parseFromBool(self: *Self, config: Config) Error!bool {
-            _ = config;
             var iter = self.iterator();
             if (iter.next()) |value| {
                 value.used.* = true;
@@ -237,16 +278,24 @@ pub fn CLIParser(comptime T: type) type {
                 } else if (std.mem.eql(u8, value.arg, "false")) {
                     return false;
                 } else {
+                    if (config.diag) |diag| {
+                        try diag.fatel(i18n.cli.invaild_bool, .{self.args[value.index]});
+                    }
                     return Error.ParserError;
                 }
             } else {
+                if (config.diag) |diag| {
+                    try diag.fatel(i18n.cli.bool_failed, .{});
+                }
                 return Error.ParserError;
             }
         }
 
         fn parseFromEnum(self: *Self, comptime Enum: type, config: Config) Error!Enum {
-            _ = config;
             const info = @typeInfo(Enum).@"enum";
+            if (info.mode == .nonexhaustive) {
+                @compileError(i18n.cli.enum_mode);
+            }
             var iter = self.iterator();
             if (iter.next()) |value| {
                 value.used.* = true;
@@ -255,9 +304,19 @@ pub fn CLIParser(comptime T: type) type {
                         return @field(Enum, name);
                     }
                 } else {
+                    if (config.diag) |diag| {
+                        comptime var list: []const u8 = "";
+                        inline for (info.field_names) |name| {
+                            list = list ++ "'" ++ name ++ @as([]const u8, "', ");
+                        }
+                        try diag.fatel(i18n.cli.invaild_enum, .{ value.arg, list[0 .. list.len - 2] });
+                    }
                     return Error.ParserError;
                 }
             } else {
+                if (config.diag) |diag| {
+                    try diag.fatel(i18n.cli.enum_failed, .{});
+                }
                 return Error.ParserError;
             }
         }
@@ -380,10 +439,12 @@ pub fn CLIParser(comptime T: type) type {
             const set: std.StaticStringMap(void) = .initComptime(.{
                 .{ config.ignore_subcmd, {} },
             });
+            var index: usize = undefined;
             inline for (info.field_names, info.field_types) |name, F| {
                 if (!set.has(name)) {
                     var iter = self.iterator();
                     if (iter.next()) |item| {
+                        index = item.index;
                         if (std.mem.eql(u8, item.arg, name)) {
                             item.used.* = true;
                             return @unionInit(Union, name, try self.parseFrom(allocator, F, config));
@@ -396,6 +457,13 @@ pub fn CLIParser(comptime T: type) type {
                 if (@hasField(Union, config.ignore_subcmd) and @FieldType(Union, config.ignore_subcmd) == void) {
                     return @unionInit(Union, config.ignore_subcmd, {});
                 } else {
+                    if (config.diag) |diag| {
+                        comptime var list: []const u8 = "";
+                        inline for (info.field_names) |name| {
+                            list = list ++ "'" ++ name ++ @as([]const u8, "', ");
+                        }
+                        try diag.fatel(i18n.cli.invaild_enum, .{ self.args[index], list[0 .. list.len - 2] });
+                    }
                     return Error.ParserError;
                 }
             }
