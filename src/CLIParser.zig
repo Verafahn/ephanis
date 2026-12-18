@@ -1,13 +1,3 @@
-//! 命令行参数解析器
-//!
-//! 这是一个基于类型模板的命令行参数解析器
-//!
-//! 支持的参数形式：
-//! 1. **普通位置参数**：使用元组类型进行声明
-//! 2. **选项参数**： 布尔值
-//! 3. **含参选项参数**：结构体字段、枚举字段
-//! 4. **子命令**：联合体
-
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
@@ -28,21 +18,74 @@ pub const Diagnosis = struct {
 pub const Config = struct {
     /// 该分割符之后的参数会被原样捕获
     dilimiter: [:0]const u8 = "--",
+    /// 短命令前缀符
     short_prefix: [:0]const u8 = "-",
+    /// 长命令前缀符
     long_prefix: [:0]const u8 = "--",
+    /// 参数赋值符号
     assgin: [:0]const u8 = "=",
+    /// 位置参数捕获字段名
+    ///
+    /// 该参数用于解析结构体时捕获位置参数，它会在所有选项参数解析完成后捕获
     comptime position_field: [:0]const u8 = "_",
+    /// 别名表
+    ///
+    /// 该参数用于生成短命令别名表，例如：
+    /// ```
+    /// struct {
+    ///     output: [:0]const u8,
+    ///     optimize: Optimize,
+    ///
+    ///     pub const alias = .{
+    ///         .output = "o",
+    ///         .optimize = "O",
+    ///     };
+    /// }
+    /// ```
+    /// 解析器会以`--output`、`--output=*`、`-o`和`-o=*`搜索`output`的参数值；
+    /// 以`--optimize`、`--optimize=*`、`-O`和`-O=*`搜索`optimize`的参数值
     comptime alias_table: [:0]const u8 = "alias",
+    /// 该名称用于告诉解析器如果子命令表中其它的命令全部匹配失败则返回该标签的联合体，
+    /// 该标签对应的联合体类型必须为`void`类型
     comptime ignore_subcmd: [:0]const u8 = "_",
+    /// 默认进制数
+    ///
+    /// 它用于解释命令行参数输入的数字默认应该采用什么进制解释；如果想要传递不同进制的数字，
+    /// 则需要通过`base#Number`形式传递值，`base`为十进制下的进制数，`Number`是`base`
+    /// 进制下的数字，例如`2#01110110`、`8#12345670`、`16#AABBEFEF`等
     default_base: u8 = 10,
     diag: ?*Diagnosis = null,
 };
 
+/// 命令行参数解析器
+///
+/// 这是一个基于递归下降解析方式实现的命令行解析器，允许使用者以声明方式来定义命令行参数
+/// 的解析模板，并自动生成解析代码。
+///
+/// - 此解析器支持以下的参数形式：
+///     1. **普通位置参数**：它对应元组结构体类型，解析器会按元组元素的声明顺序逐个尝试解析
+///     2. **配置选项参数**：它对应非元组结构体类型，解析器会先查找其配置参数，之后补全位置参数
+///     （如果存在位置参数声明），对于`bool`类型的配置项，允许不传递具体值
+///     3. **子命令**：它对应联合体类型，解析器会逐个检查当前的起始位置是否匹配某个字段，如果匹配则
+///     递归下降解析
+///
+/// - 此解析器支持以下数据类型：
+///     - `void`，该类型主要用于无参子命令解析
+///     - `bool`
+///     - 任意整数类型，`comptime_int`除外
+///     - 任意浮点数类型，`comptime_float`除外
+///     - 任意枚举类型
+///     - 可选类型
+///     - 联合体类型
+///     - 结构体类型
+///     - 任意字符串指针(`u8`指针)
+///
 pub fn CLIParser(comptime T: type) type {
     return struct {
         const Self = @This();
 
         args: []const [:0]const u8,
+        /// 使用者可以通过修改此字段以跳过某些位置的值
         used: []bool,
 
         pub const Iterator = struct {
@@ -55,6 +98,7 @@ pub fn CLIParser(comptime T: type) type {
                 index: usize,
             };
 
+            /// 此函数只会迭代尚未消耗的值
             pub fn next(self: *Iterator) ?Item {
                 while (self.p < self.ref.args.len) {
                     defer self.p += 1;
@@ -86,6 +130,7 @@ pub fn CLIParser(comptime T: type) type {
             };
         }
 
+        /// `allocator`接受的分配器必须和`init`所接受的为同一分配器
         pub fn deinit(self: *Self, allocator: Allocator) void {
             allocator.free(self.used);
             self.* = undefined;
@@ -93,9 +138,11 @@ pub fn CLIParser(comptime T: type) type {
 
         const Result = struct {
             payload: T,
+            /// 捕获的额外参数，默认情况下是`--`之后的所有参数
             capture: ?[]const [:0]const u8,
         };
 
+        /// `config`参数是用于诊断信息和解析配置的传递
         pub fn parse(self: *Self, allocator: Allocator, config: Config) Error!Result {
             const capture, const end =
                 for (self.args, 0..) |arg, i| {
@@ -264,7 +311,16 @@ pub fn CLIParser(comptime T: type) type {
                     if (is_current_value) {
                         var parser: CLIParser(F) = try .init(allocator, self.args[value.index..]);
                         defer parser.deinit(allocator);
-                        @field(result, name) = (try parser.parse(allocator, config)).payload;
+                        @field(result, name) = (parser.parse(allocator, config) catch |err|
+                            switch (err) {
+                                error.ParserError => {
+                                    switch (@typeInfo(@FieldType(Struct, name))) {
+                                        .bool => true,
+                                        else => return err,
+                                    }
+                                },
+                                else => return err,
+                            }).payload;
                         @memcpy(self.used[value.index..], parser.used);
                         found = true;
                         break;
@@ -306,10 +362,11 @@ pub fn CLIParser(comptime T: type) type {
                 }
                 if (!found) {
                     @field(result, name) =
-                        if (@typeInfo(@FieldType(Struct, name)) == .optional)
-                            null
-                        else
-                            return Error.ParserError;
+                        switch (@typeInfo(@FieldType(Struct, name))) {
+                            .optional => null,
+                            .bool => false,
+                            else => return Error.ParserError,
+                        };
                 }
             };
             if (@hasField(Struct, config.position_field)) {
