@@ -1,9 +1,9 @@
-pub const CLIParser = @import("CLIParser.zig");
+pub const cli_parser = @import("cli-parser.zig");
 
 const std = @import("std");
 const this = @import("this");
 const log = std.log.scoped(this.name);
 
 test {
-    _ = CLIParser;
+    _ = cli_parser;
 }

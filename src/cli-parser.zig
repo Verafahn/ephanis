@@ -286,8 +286,7 @@ pub fn CLIParser(comptime T: type) type {
                 const long_name = try std.mem.concat(allocator, u8, &.{ config.long_prefix, name });
                 const long_assgin_prefix = try std.mem.concat(allocator, u8, &.{ long_name, config.assgin });
                 const short_name: ?[]u8, const short_assgin_prefix: ?[]u8 = blk: {
-                    const Alias = @TypeOf(@field(Struct, config.alias_table));
-                    if (@hasDecl(Struct, config.alias_table) and @hasField(Alias, name)) {
+                    if (@hasDecl(Struct, config.alias_table) and @hasField(@TypeOf(@field(Struct, config.alias_table)), name)) {
                         const short_name = try std.mem.concat(allocator, u8, &.{
                             config.short_prefix,
                             @field(@field(Struct, config.alias_table), name),
