@@ -1,0 +1,17 @@
+.{
+    .unsupport_type = "Unsupport type '{any}'.",
+    .must_be_const_ptr = "String pointers must be constant pointers.",
+    .str_failed = "Unexpected end, it should have at least one additional parameter.",
+    .only_str_ptr = "Only string pointers are supported, please use 'usize' for other pointers.",
+    .overflow = "The value {s} exceeds the range of values for type '{any}'.",
+    .invaild_base = "Invalid base number {s}.",
+    .invaild_char = "There are invalid characters in '{s}'.",
+    .int_failed = "Unexpected end, it should have at least one additional integer parameter.",
+    .float_failed = "Unexpected end, it should have at least one additional float-point parameter.",
+    .invaild_bool = "Invalid value '{s}', expected to be 'true' or 'false'",
+    .bool_failed = "Unexpected end, it should have at least one additional bool parameter.",
+    .enum_mode = "Enumeration must be exhaustive, non exhaustive enumeration should use integers.",
+    .invaild_enum = "Invalid enumeration '{s}', expected to be one of {s}.",
+    .enum_failed = "Unexpected end, it should have at least one additional enumeration value parameter.",
+    .invaild_union = "'{s}' is not a valid sub command, expected to be one of {s}.",
+}

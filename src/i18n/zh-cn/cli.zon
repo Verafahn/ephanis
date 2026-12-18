@@ -1,0 +1,17 @@
+.{
+    .unsupport_type = "不支持的类型：{any}",
+    .must_be_const_ptr = "字符串指针必须为常量指针(指向 'const u8')",
+    .str_failed = "意外的结束，它至少应该拥有一个额外的参数",
+    .only_str_ptr = "仅支持字符串指针，对于其它类型的指针，请使用'usize'",
+    .overflow = "值 {s} 超出了类型 {any} 的取值范围",
+    .invaild_base = "无效的进制基数 {s}",
+    .invaild_char = "'{s}' 中存在无效的字符",
+    .int_failed = "意外的结束，它至少应该拥有一个额外的整数参数",
+    .float_failed = "意外的结束，它至少应该拥有一个额外的浮点数参数",
+    .invaild_bool = "无效值 '{s}'，预期为 'true' 或 'false'",
+    .bool_failed = "意外的结束，它至少应该拥有一个额外的布尔值参数",
+    .enum_mode = "枚举必须是穷尽的，非穷尽枚举请使用整数",
+    .invaild_enum = "无效的枚举 '{s}', 预期为 {s} 之一",
+    .enum_failed = "意外的结束，它至少应该拥有一个额外的枚举值参数",
+    .invaild_union = "'{s}' 不是一个有效的子命令, 预期为 {s} 之一",
+}
