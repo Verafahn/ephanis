@@ -95,6 +95,16 @@ pub fn run(init: std.process.Init) !void {
 
     var counter: Counter = .{};
     for (builtin.test_functions, 0..) |test_fn, i| {
+        log.debug(tr_runner.run_test, .{test_fn.name});
+        {
+            const level = testing.log_level;
+            defer testing.log_level = level;
+            testing.log_level = .info;
+            log.info(
+                tr_runner.running_unit_test,
+                .{ i, builtin.test_functions.len },
+            );
+        }
         testing.random_seed = result.payload.seed orelse 0;
         testing.allocator_instance = .init(gpa, .{});
         defer _ = testing.allocator_instance.deinit();
@@ -103,11 +113,6 @@ pub fn run(init: std.process.Init) !void {
         testing.environ = init.minimal.environ;
         testing.log_level = result.payload.log orelse .warn;
 
-        log.debug(tr_runner.run_test, .{test_fn.name});
-        log.info(
-            tr_runner.running_unit_test,
-            .{ i, builtin.test_functions.len },
-        );
         runTestFn(test_fn, &counter);
     }
     counter.logCounter();
@@ -119,6 +124,9 @@ const Counter = struct {
     skipped: u32 = 0,
 
     pub fn logCounter(self: Counter) void {
+        const level = testing.log_level;
+        defer testing.log_level = level;
+        testing.log_level = .info;
         if (self.failed == 0 and self.skipped == 0) {
             log.info(
                 tr_runner.run_completed,
