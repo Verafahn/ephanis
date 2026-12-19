@@ -1,4 +1,41 @@
 //! 命令行参数解析工具
+//!
+//! 该工具允许你以较高的自由度定义自己程序的命令行参数形式
+//!
+//! 以下是一种典型的应用方式
+//! ```
+//! const Args = union(enum) {
+//!     version: void,
+//!     help: void,
+//!     // ...
+//! };
+//!
+//! pub fn main(init: std.process.Init) !void {
+//!     const arena = init.arena.allocator();
+//!     const args = try init.minimal.args.toSlice(arena);
+//!     var cli: CLIParser(Args) = try .init(init.gpa, args[1..]);
+//!     defer cli.deinit(init.gpa);
+//!
+//!     var diag: Diagnosis = .init(init.gpa);
+//!     defer diag.deinit();
+//!     const result = cli.parse(init.gpa, .{
+//!         .diag = &diag,
+//!     }) catch |err| switch (err) {
+//!         error.ParserError => {
+//!             if (diag.report) |report| {
+//!                 std.debug.print("{s}", .{report});
+//!             }
+//!             return error.CLIError;
+//!         },
+//!         else => return err,
+//!     };
+//!
+//!     const payload: Args = result.payload;
+//!     const capture: []const [:0]const u8 = result.capture;
+//!
+//!     _ = .{ payload, capture };
+//! }
+//! ```
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -21,6 +58,7 @@ pub const Diagnosis = struct {
     pub fn deinit(self: *Diagnosis) void {
         if (self.report) |report|
             self.allocator.free(report);
+        self.* = undefined;
     }
 
     pub fn printReport(self: Diagnosis) void {
