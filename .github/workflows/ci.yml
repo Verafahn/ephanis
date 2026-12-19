@@ -48,4 +48,4 @@ jobs:
         run: zig build -Doptimize=${{ matrix.optimize }} --summary all
 
       - name: Run test
-        run: zig build test -Doptimize=${{ matrix.optimize }} --summary all --log info --show-skip
+        run: zig build test -Doptimize=${{ matrix.optimize }} --summary all -- --log info --show-skip
