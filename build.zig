@@ -39,7 +39,7 @@ pub fn build(b: *std.Build) !void {
     const test_ephanis = b.addTest(.{
         .root_module = ephanis,
         .test_runner = .{
-            .path = b.path("test/runner.zig"),
+            .path = b.path("tools/test-runner.zig"),
             .mode = .simple,
         },
     });
