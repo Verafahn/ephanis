@@ -8,6 +8,8 @@ const log = std.log.scoped(.@"Test Runner");
 const module = @import("module");
 const tr_runner = module.i18n.test_runner;
 
+var err_log_counter: usize = 0;
+
 const Args = struct {
     seed: ?u32,
     log: ?Level,
@@ -47,7 +49,10 @@ fn testLogPrint(
         .debug => .blue,
         .info => .green,
         .warn => .yellow,
-        .err => .red,
+        .err => blk: {
+            err_log_counter += 1;
+            break :blk .red;
+        },
     });
     try t.writer.writeAll("[");
 
@@ -76,6 +81,7 @@ pub fn main(init: std.process.Init) u8 {
     run(init) catch |err| {
         switch (err) {
             error.OutOfMemory => @panic("OOM"),
+            error.TestFailed => {},
             else => log.err(tr_runner.exit_error, .{err}),
         }
         return 1;
@@ -197,6 +203,7 @@ fn runTestFn(
     }
 
     log.debug(tr_runner.run_test, .{test_fn.name});
+    const log_counter = err_log_counter;
     test_fn.func() catch |err| {
         if (err == error.SkipZigTest) {
             if (show_skip)
@@ -213,5 +220,9 @@ fn runTestFn(
         }
         return;
     };
+    if (err_log_counter > log_counter) {
+        counter.failed += 1;
+        log.err(tr_runner.err_log_failed, .{test_fn.name});
+    }
     counter.successful += 1;
 }
