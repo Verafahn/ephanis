@@ -197,7 +197,7 @@ pub fn CLIParser(comptime T: type) type {
         const Result = struct {
             payload: T,
             /// 捕获的额外参数，默认情况下是`--`之后的所有参数
-            capture: ?[]const [:0]const u8,
+            capture: []const [:0]const u8,
         };
 
         /// `config`参数是用于诊断信息和解析配置的传递
@@ -207,7 +207,7 @@ pub fn CLIParser(comptime T: type) type {
                     if (std.mem.eql(u8, arg, config.dilimiter)) {
                         break .{ self.args[i + 1 ..], i };
                     }
-                } else .{ null, null };
+                } else .{ &.{}, null };
             if (end) |pos| @memset(self.used[pos..], true);
 
             return .{
@@ -583,9 +583,9 @@ test "parse strings" {
     try testing.expectEqualStrings(args[0], result.payload[0]);
     try testing.expectEqualStrings(args[1], result.payload[1]);
 
-    try testing.expectEqualStrings(args[3], result.capture.?[0]);
-    try testing.expectEqualStrings(args[4], result.capture.?[1]);
-    try testing.expectEqualStrings(args[5], result.capture.?[2]);
+    try testing.expectEqualStrings(args[3], result.capture[0]);
+    try testing.expectEqualStrings(args[4], result.capture[1]);
+    try testing.expectEqualStrings(args[5], result.capture[2]);
 }
 
 test "parse numbers" {
@@ -670,7 +670,7 @@ test "parse structs" {
 
     try testing.expectEqualStrings(args[0], result.payload._[0]);
     try testing.expectEqualStrings(args[2], result.payload.output);
-    try testing.expectEqualStrings(args[6], result.capture.?[0]);
+    try testing.expectEqualStrings(args[6], result.capture[0]);
 
     var iter = cli.iterator();
     try testing.expectEqualStrings("other", iter.next().?.arg);
@@ -723,7 +723,7 @@ test "parse union(subcmd)s - 1" {
     var iter = cli.iterator();
     try testing.expectEqual("other", iter.next().?.arg);
 
-    try testing.expectEqual("args", result.capture.?[0]);
+    try testing.expectEqual("args", result.capture[0]);
 }
 
 test "parse union(subcmd)s - 2" {
