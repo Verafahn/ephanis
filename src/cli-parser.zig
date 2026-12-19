@@ -660,4 +660,35 @@ test "parse union(subcmd)s - 1" {
         ._ = .{"/path/to/exe"},
         .optimize = .safe,
     } }, result.payload);
+
+    var iter = cli.iterator();
+    try testing.expectEqual("other", iter.next().?.arg);
+
+    try testing.expectEqual("args", result.capture.?[0]);
+}
+
+test "parse union(subcmd)s - 2" {
+    var cli: CLIParser(UnionTest) = try .init(testing.allocator, &.{
+        "build", "/path/to/exe", "--optimize=safe", "-o", "/path/to/out",
+    });
+    defer cli.deinit(testing.allocator);
+
+    const result = try cli.parse(testing.allocator, .{});
+
+    try testing.expectEqual(UnionTest{ .build = .{
+        ._ = .{"/path/to/exe"},
+        .optimize = .safe,
+        .output = "/path/to/out",
+    } }, result.payload);
+}
+
+test "parse union(subcmd)s - 3" {
+    var cli: CLIParser(UnionTest) = try .init(testing.allocator, &.{
+        "version",
+    });
+    defer cli.deinit(testing.allocator);
+
+    const result = try cli.parse(testing.allocator, .{});
+
+    try testing.expectEqual(UnionTest.version, result.payload);
 }
