@@ -11,6 +11,7 @@ const tr_runner = module.i18n.test_runner;
 const Args = struct {
     seed: ?u32,
     log: ?Level,
+    filter: ?[]const u8,
 };
 const CLI = cli_parser.CLIParser(Args);
 
@@ -50,7 +51,7 @@ fn testLogPrint(
     try t.writer.writeAll("] ");
     try t.writer.print("({s}): ", .{@tagName(scope)});
     try t.writer.print(fmt, args);
-    if (fmt[fmt.len - 1] != '\r') {
+    if (fmt.len == 0 or fmt[fmt.len - 1] != '\r') {
         try t.writer.writeAll("\n");
     }
     try t.setColor(.reset);
@@ -95,7 +96,6 @@ pub fn run(init: std.process.Init) !void {
 
     var counter: Counter = .{};
     for (builtin.test_functions, 0..) |test_fn, i| {
-        log.debug(tr_runner.run_test, .{test_fn.name});
         {
             const level = testing.log_level;
             defer testing.log_level = level;
@@ -113,7 +113,7 @@ pub fn run(init: std.process.Init) !void {
         testing.environ = init.minimal.environ;
         testing.log_level = result.payload.log orelse .warn;
 
-        runTestFn(test_fn, &counter);
+        runTestFn(test_fn, result.payload.filter, &counter);
     }
     counter.logCounter();
 }
@@ -146,7 +146,22 @@ const Counter = struct {
     }
 };
 
-fn runTestFn(test_fn: std.builtin.TestFn, counter: *Counter) void {
+fn runTestFn(test_fn: std.builtin.TestFn, all_filter: ?[]const u8, counter: *Counter) void {
+    if (all_filter) |filters| {
+        var split =
+            std.mem.splitAny(u8, filters, ",;");
+        while (split.next()) |filter| {
+            if (std.mem.find(u8, test_fn.name, filter)) |_| {
+                break;
+            }
+        } else {
+            log.debug(tr_runner.skip_test, .{test_fn.name});
+            counter.skipped += 1;
+            return;
+        }
+    }
+
+    log.debug(tr_runner.run_test, .{test_fn.name});
     test_fn.func() catch {
         counter.failed += 1;
         log.err(tr_runner.test_failed, .{test_fn.name});

@@ -5,4 +5,5 @@
     .running_unit_test = "Running unit tests {d}/{d}.\r",
     .run_completed = "Test run completed, {d} successful, {d} failed, and {d} skipped.",
     .test_failed = "Test '{s}' failed:",
+    .skip_test = "Test '{s}' is skipped.",
 }
