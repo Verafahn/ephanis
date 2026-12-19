@@ -1,3 +1,5 @@
+//! 命令行参数解析工具
+
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
@@ -66,8 +68,6 @@ pub const Config = struct {
     /// 该名称用于告诉解析器如果子命令表中其它的命令全部匹配失败则返回该标签的联合体，
     /// 该标签对应的联合体类型必须为`void`类型
     comptime ignore_subcmd: [:0]const u8 = "_",
-    /// 该名称用于查找和生成帮助信息
-    comptime help: [:0]const u8 = "help",
     /// 默认进制数
     ///
     /// 它用于解释命令行参数输入的数字默认应该采用什么进制解释；如果想要传递不同进制的数字，
