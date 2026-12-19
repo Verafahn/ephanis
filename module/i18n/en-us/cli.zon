@@ -14,4 +14,5 @@
     .invaild_enum = "Invalid enumeration '{s}', expected to be one of {s}.",
     .enum_failed = "Unexpected end, it should have at least one additional enumeration value parameter.",
     .invaild_union = "'{s}' is not a valid sub command, expected to be one of {s}.",
+    .require_tuple = "The positional parameter field '{s}' must be of tuple struct type",
 }

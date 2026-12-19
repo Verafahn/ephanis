@@ -428,8 +428,12 @@ pub fn CLIParser(comptime T: type) type {
                 }
             };
             if (@hasField(Struct, config.position_field)) {
+                const F = @FieldType(Struct, config.position_field);
+                if (@typeInfo(F) != .@"struct" or !@typeInfo(F).@"struct".is_tuple) {
+                    @compileError(std.fmt.comptimePrint(i18n.cli.require_tuple, .{config.position_field}));
+                }
                 @field(result, config.position_field) =
-                    try self.parseFromTuple(allocator, @FieldType(Struct, config.position_field), config);
+                    try self.parseFromTuple(allocator, F, config);
             }
             return result;
         }
