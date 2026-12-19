@@ -6,4 +6,21 @@
     .run_completed = "测试运行完成，其中 {d} 个成功， {d} 个失败， {d} 个被跳过",
     .test_failed = "测试 '{s}' 失败:",
     .skip_test = "测试 '{s}' 被跳过",
+    .help_info =
+    \\命令选项：
+    \\  --seed <number>, --seed=<number>    指定测试运行环境的随机种子
+    \\                                      即 std.testing.random_seed 的值
+    \\  --log <level>, --log=<level>        指定日志输出等级，可取值：
+    \\                                          debug   调试等级
+    \\                                           info   消息等级
+    \\                                           warn   警告等级
+    \\                                            err   错误等级
+    \\  --filter <list>, --filter=<list>    指定测试运行过滤器
+    \\                                      每个过滤器以';'分隔，任意一个过滤器可以在测试名称
+    \\                                      的字符串中找到即会运行
+    \\  --show-skip                         显示被跳过的单元测试
+    \\  -h, --help                          显示此信息
+    ,
+    .unknown_arg = "未知的命令参数：'{s}'",
+    .cannot_spirv = "无法运行 Spirv 测试",
 }

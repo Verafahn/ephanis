@@ -12,6 +12,14 @@ const Args = struct {
     seed: ?u32,
     log: ?Level,
     filter: ?[]const u8,
+    @"show-skip": bool,
+    help: bool,
+
+    pub const alias = .{
+        .help = "h",
+    };
+
+    pub const help_info = tr_runner.help_info;
 };
 const CLI = cli_parser.CLIParser(Args);
 
@@ -62,6 +70,9 @@ pub const std_options: std.Options = .{
 };
 
 pub fn main(init: std.process.Init) u8 {
+    if (builtin.cpu.arch.isSpirv()) {
+        @compileError(tr_runner.cannot_spirv);
+    }
     run(init) catch |err| {
         switch (err) {
             error.OutOfMemory => @panic("OOM"),
@@ -91,8 +102,17 @@ pub fn run(init: std.process.Init) !void {
             return error.ParserError;
         },
     };
-    if (diag.report) |report|
-        log.warn("{s}", .{report});
+    var iter = cli.iterator();
+    var remain_args_count: usize = 0;
+    while (iter.next()) |arg| : (remain_args_count += 1) {
+        log.err(tr_runner.unknown_arg, .{arg.arg});
+    }
+    if (remain_args_count != 0)
+        return error.UnknownArgs;
+    if (result.payload.help) {
+        std.debug.print(Args.help_info, .{});
+        return;
+    }
 
     var counter: Counter = .{};
     for (builtin.test_functions, 0..) |test_fn, i| {
@@ -113,9 +133,14 @@ pub fn run(init: std.process.Init) !void {
         testing.environ = init.minimal.environ;
         testing.log_level = result.payload.log orelse .warn;
 
-        runTestFn(test_fn, result.payload.filter, &counter);
+        runTestFn(
+            test_fn,
+            result.payload.filter,
+            result.payload.@"show-skip",
+            &counter,
+        );
     }
-    counter.logCounter();
+    try counter.logCounter();
 }
 
 const Counter = struct {
@@ -123,7 +148,7 @@ const Counter = struct {
     failed: u32 = 0,
     skipped: u32 = 0,
 
-    pub fn logCounter(self: Counter) void {
+    pub fn logCounter(self: Counter) !void {
         const level = testing.log_level;
         defer testing.log_level = level;
         testing.log_level = .info;
@@ -143,10 +168,17 @@ const Counter = struct {
                 .{ self.successful, self.failed, self.skipped },
             );
         }
+        if (self.failed != 0)
+            return error.TestFailed;
     }
 };
 
-fn runTestFn(test_fn: std.builtin.TestFn, all_filter: ?[]const u8, counter: *Counter) void {
+fn runTestFn(
+    test_fn: std.builtin.TestFn,
+    all_filter: ?[]const u8,
+    show_skip: bool,
+    counter: *Counter,
+) void {
     if (all_filter) |filters| {
         var split =
             std.mem.splitAny(u8, filters, ",;");
@@ -155,14 +187,25 @@ fn runTestFn(test_fn: std.builtin.TestFn, all_filter: ?[]const u8, counter: *Cou
                 break;
             }
         } else {
-            log.debug(tr_runner.skip_test, .{test_fn.name});
+            if (show_skip)
+                log.warn(tr_runner.skip_test, .{test_fn.name})
+            else
+                log.debug(tr_runner.skip_test, .{test_fn.name});
             counter.skipped += 1;
             return;
         }
     }
 
     log.debug(tr_runner.run_test, .{test_fn.name});
-    test_fn.func() catch {
+    test_fn.func() catch |err| {
+        if (err == error.SkipZigTest) {
+            if (show_skip)
+                log.warn(tr_runner.skip_test, .{test_fn.name})
+            else
+                log.debug(tr_runner.skip_test, .{test_fn.name});
+            counter.skipped += 1;
+            return;
+        }
         counter.failed += 1;
         log.err(tr_runner.test_failed, .{test_fn.name});
         if (@errorReturnTrace()) |stack_trace| {

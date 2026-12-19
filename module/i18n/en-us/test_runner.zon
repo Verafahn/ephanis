@@ -6,4 +6,21 @@
     .run_completed = "Test run completed, {d} successful, {d} failed, and {d} skipped.",
     .test_failed = "Test '{s}' failed:",
     .skip_test = "Test '{s}' is skipped.",
+    .help_info =
+    \\Command options:
+    \\  --seed <number>, --seed=<number>    Specify the random seed for the test run environment
+    \\                                      i.e., the value of std.testing.random_seed
+    \\  --log <level>, --log=<level>        Specify the log output level; possible values:
+    \\                                          debug   Debug level
+    \\                                           info   Info level
+    \\                                           warn   Warning level
+    \\                                            err   Error level
+    \\  --filter <list>, --filter=<list>    Specify test run filters
+    \\                                      Each filter is separated by ';'; a test will run if any
+    \\                                      filter is found in the test name string
+    \\  --show-skip                         Display skipped unit tests
+    \\  -h, --help                          Display this information
+    ,
+    .unknown_arg = "Unknown command parameters: '{s}'",
+    .cannot_spirv = "Unable to run Spirv test",
 }
