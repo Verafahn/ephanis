@@ -371,16 +371,16 @@ pub fn CLIParser(comptime T: type) type {
                     if (is_current_value) {
                         var parser: CLIParser(F) = try .init(allocator, self.args[value.index..]);
                         defer parser.deinit(allocator);
-                        @field(result, name) = (parser.parse(allocator, config) catch |err|
-                            switch (err) {
-                                error.ParserError => {
-                                    switch (@typeInfo(@FieldType(Struct, name))) {
-                                        .bool => true,
-                                        else => return err,
-                                    }
-                                },
-                                else => return err,
-                            }).payload;
+                        @field(result, name) = blk: {
+                            if (parser.parse(allocator, config)) |ret| {
+                                break :blk ret.payload;
+                            } else |err| {
+                                if (err == error.ParserError and @FieldType(Struct, name) == bool) {
+                                    break :blk true;
+                                }
+                                return err;
+                            }
+                        };
                         @memcpy(self.used[value.index..], parser.used);
                         found = true;
                         break;
@@ -419,6 +419,21 @@ pub fn CLIParser(comptime T: type) type {
                             continue;
                         }
                     }
+                } else if (is_current_value) {
+                    var parser: CLIParser(F) = try .init(allocator, &.{});
+                    defer parser.deinit(allocator);
+                    @field(result, name) = blk: {
+                        if (parser.parse(allocator, config)) |ret| {
+                            break :blk ret.payload;
+                        } else |err| {
+                            if (err == error.ParserError and @FieldType(Struct, name) == bool) {
+                                break :blk true;
+                            }
+                            return err;
+                        }
+                    };
+                    found = true;
+                    break;
                 }
                 if (!found) {
                     @field(result, name) =
